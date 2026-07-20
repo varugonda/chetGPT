@@ -80,7 +80,14 @@ export function UploadPanel({ onReady, adminRequired }: Props) {
 
       if (!res.ok) {
         if (data.senders) setSenders(data.senders);
-        setError(data.error ?? "Upload failed.");
+        // #region agent log
+        fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H3',location:'UploadPanel.tsx:res-not-ok',message:'upload API non-OK',data:{status:res.status,error:data.error??null,debug:data.debug??null,host:typeof window!=='undefined'?window.location.host:null},timestamp:Date.now()})}).catch(()=>{});
+        // #endregion
+        setError(
+          data.debug?.message
+            ? `${data.error ?? "Upload failed."} (${data.debug.message})`
+            : (data.error ?? "Upload failed."),
+        );
         return;
       }
 

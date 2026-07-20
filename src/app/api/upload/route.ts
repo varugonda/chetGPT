@@ -28,6 +28,10 @@ export async function POST(request: Request) {
     const friendNames = parseFriendNames(String(form.get("friendName") ?? ""));
     const files = collectFiles(form);
 
+    // #region agent log
+    fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H3',location:'api/upload/route.ts:form',message:'formData parsed',data:{friendNameCount:friendNames.length,fileCount:files.length,fileNames:files.map(f=>f.name).slice(0,5),fileSizes:files.map(f=>f.size).slice(0,5),useBlob:Boolean(process.env.BLOB_READ_WRITE_TOKEN),onVercel:Boolean(process.env.VERCEL)},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
+
     if (friendNames.length === 0) {
       return NextResponse.json(
         {
@@ -88,6 +92,10 @@ export async function POST(request: Request) {
 
     await saveBrain(brain);
 
+    // #region agent log
+    fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H1',location:'api/upload/route.ts:success',message:'upload succeeded',data:{fileCount:files.length,chetCount:chetMessages.length,payloadApprox:JSON.stringify(brain).length,useBlob:Boolean(process.env.BLOB_READ_WRITE_TOKEN),onVercel:Boolean(process.env.VERCEL)},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
+
     return NextResponse.json({
       ok: true,
       friendName: friendNames[0],
@@ -99,9 +107,22 @@ export async function POST(request: Request) {
       senders,
     });
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const name = err instanceof Error ? err.name : "Error";
+    // #region agent log
+    fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H1',location:'api/upload/route.ts:catch',message:'upload threw',data:{name,errorMessage:message.slice(0,400),useBlob:Boolean(process.env.BLOB_READ_WRITE_TOKEN),onVercel:Boolean(process.env.VERCEL)},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     console.error(err);
     return NextResponse.json(
-      { error: "Upload failed. Try again with WhatsApp .txt export(s)." },
+      {
+        error: "Upload failed. Try again with WhatsApp .txt export(s).",
+        debug: {
+          name,
+          message: message.slice(0, 400),
+          useBlob: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+          onVercel: Boolean(process.env.VERCEL),
+        },
+      },
       { status: 500 },
     );
   }
