@@ -119,8 +119,15 @@ export async function POST(request: Request) {
         debug: {
           name,
           message: message.slice(0, 400),
-          useBlob: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+          useBlob: Boolean(
+            process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID,
+          ),
           onVercel: Boolean(process.env.VERCEL),
+          blobAuth: process.env.BLOB_READ_WRITE_TOKEN
+            ? "token"
+            : process.env.BLOB_STORE_ID
+              ? "oidc"
+              : "none",
         },
       },
       { status: 500 },
