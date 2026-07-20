@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { loadBrain, clearBrain } from "@/lib/store";
+import { requireAdmin } from "@/lib/admin";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 export async function GET() {
   const brain = await loadBrain();
   if (!brain) {
-    return NextResponse.json({ ready: false });
+    return NextResponse.json({
+      ready: false,
+      adminRequired: Boolean(process.env.ADMIN_SECRET?.trim()),
+    });
   }
 
   return NextResponse.json({
@@ -16,10 +21,14 @@ export async function GET() {
     totalMessages: brain.totalMessages,
     uploadedAt: brain.uploadedAt,
     senders: brain.senders,
+    adminRequired: Boolean(process.env.ADMIN_SECRET?.trim()),
   });
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+
   await clearBrain();
   return NextResponse.json({ ok: true });
 }

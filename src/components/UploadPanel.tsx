@@ -8,18 +8,43 @@ type Status = {
   chetCount?: number;
   totalMessages?: number;
   senders?: { name: string; count: number }[];
+  adminRequired?: boolean;
 };
 
 type Props = {
   onReady: (status: Status) => void;
+  adminRequired?: boolean;
 };
 
-export function UploadPanel({ onReady }: Props) {
+const SECRET_KEY = "chetgpt-admin-secret";
+
+export function getAdminSecret(): string {
+  if (typeof window === "undefined") return "";
+  return sessionStorage.getItem(SECRET_KEY) ?? "";
+}
+
+export function setAdminSecret(value: string) {
+  if (typeof window === "undefined") return;
+  if (value) sessionStorage.setItem(SECRET_KEY, value);
+  else sessionStorage.removeItem(SECRET_KEY);
+}
+
+export function adminHeaders(): HeadersInit {
+  const secret = getAdminSecret();
+  return secret ? { "x-admin-secret": secret } : {};
+}
+
+export function UploadPanel({ onReady, adminRequired }: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [friendName, setFriendName] = useState("Chet");
+  const [adminSecret, setAdminSecretState] = useState("");
   const [senders, setSenders] = useState<{ name: string; count: number }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setAdminSecretState(getAdminSecret());
+  }, []);
 
   const senderOptions = useMemo(() => senders, [senders]);
   const fileLabel = useMemo(() => {
@@ -37,6 +62,7 @@ export function UploadPanel({ onReady }: Props) {
 
     setBusy(true);
     setError(null);
+    setAdminSecret(adminSecret);
 
     const form = new FormData();
     for (const file of files) {
@@ -45,7 +71,11 @@ export function UploadPanel({ onReady }: Props) {
     form.append("friendName", friendName);
 
     try {
-      const res = await fetch("/api/upload", { method: "POST", body: form });
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: adminHeaders(),
+        body: form,
+      });
       const data = await res.json();
 
       if (!res.ok) {
@@ -60,6 +90,7 @@ export function UploadPanel({ onReady }: Props) {
         chetCount: data.chetCount,
         totalMessages: data.totalMessages,
         senders: data.senders,
+        adminRequired,
       });
     } catch {
       setError("Network hiccup — try again.");
@@ -134,6 +165,19 @@ export function UploadPanel({ onReady }: Props) {
             />
           )}
         </label>
+
+        {adminRequired && (
+          <label className="field">
+            <span>Admin secret</span>
+            <input
+              type="password"
+              value={adminSecret}
+              onChange={(e) => setAdminSecretState(e.target.value)}
+              placeholder="Required to upload on this deploy"
+              autoComplete="current-password"
+            />
+          </label>
+        )}
 
         {error && <p className="form-error">{error}</p>}
 

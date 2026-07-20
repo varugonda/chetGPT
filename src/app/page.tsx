@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { Chat } from "@/components/Chat";
-import { UploadPanel, useBrainStatus } from "@/components/UploadPanel";
+import {
+  UploadPanel,
+  adminHeaders,
+  useBrainStatus,
+} from "@/components/UploadPanel";
 
 export default function Home() {
   const { status, setStatus, loading } = useBrainStatus();
@@ -11,8 +15,16 @@ export default function Home() {
   async function resetBrain() {
     setResetting(true);
     try {
-      await fetch("/api/status", { method: "DELETE" });
-      setStatus({ ready: false });
+      const res = await fetch("/api/status", {
+        method: "DELETE",
+        headers: adminHeaders(),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        window.alert(data.error ?? "Could not clear brain.");
+        return;
+      }
+      setStatus({ ready: false, adminRequired: status?.adminRequired });
     } finally {
       setResetting(false);
     }
@@ -73,7 +85,10 @@ export default function Home() {
                 and zero shame.
               </p>
             </div>
-            <UploadPanel onReady={setStatus} />
+            <UploadPanel
+              onReady={setStatus}
+              adminRequired={status?.adminRequired}
+            />
           </div>
         )}
       </main>

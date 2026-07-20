@@ -4,6 +4,7 @@ import { retrieveSimilarMessages } from "@/lib/retrieve";
 import { buildSystemPrompt } from "@/lib/prompt";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -63,22 +64,43 @@ export async function POST(request: Request) {
     content: m.content,
   }));
 
-  const stream = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    temperature: 0.95,
-    presence_penalty: 0.4,
-    frequency_penalty: 0.3,
-    messages: [{ role: "system", content: system }, ...history],
-    stream: true,
-  });
+  const model = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
+
+  // Restricted project keys often allow Responses but not Chat Completions.
+  let stream;
+  try {
+    stream = await openai.responses.create({
+      model,
+      temperature: 0.95,
+      instructions: system,
+      input: history,
+      stream: true,
+    });
+  } catch (err) {
+    const status =
+      err && typeof err === "object" && "status" in err
+        ? Number((err as { status?: number }).status)
+        : undefined;
+    const message = err instanceof Error ? err.message : String(err);
+    return new Response(
+      JSON.stringify({
+        error: message || "OpenAI request failed.",
+      }),
+      {
+        status: status && status >= 400 && status < 600 ? status : 502,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  }
 
   const encoder = new TextEncoder();
   const readable = new ReadableStream({
     async start(controller) {
       try {
-        for await (const chunk of stream) {
-          const text = chunk.choices[0]?.delta?.content ?? "";
-          if (text) controller.enqueue(encoder.encode(text));
+        for await (const event of stream) {
+          if (event.type === "response.output_text.delta" && event.delta) {
+            controller.enqueue(encoder.encode(event.delta));
+          }
         }
       } catch (err) {
         console.error(err);

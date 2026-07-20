@@ -6,8 +6,10 @@ import {
   parseWhatsAppExport,
 } from "@/lib/whatsapp";
 import { saveBrain } from "@/lib/store";
+import { requireAdmin } from "@/lib/admin";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function collectFiles(form: FormData): File[] {
   const fromFiles = form.getAll("files").filter((f): f is File => f instanceof File);
@@ -18,6 +20,9 @@ function collectFiles(form: FormData): File[] {
 }
 
 export async function POST(request: Request) {
+  const denied = requireAdmin(request);
+  if (denied) return denied;
+
   try {
     const form = await request.formData();
     const friendNames = parseFriendNames(String(form.get("friendName") ?? ""));
