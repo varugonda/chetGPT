@@ -20,7 +20,11 @@ const BRAIN_PATH = path.join(DATA_DIR, "chet-brain.json");
 const BLOB_PATHNAME = "chet-brain.json";
 
 function useBlobStore(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+  // Connected Blob stores may expose either the classic RW token or
+  // OIDC-based auth (BLOB_STORE_ID + VERCEL_OIDC_TOKEN on Vercel).
+  return Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID,
+  );
 }
 
 async function ensureDataDir() {
@@ -56,7 +60,7 @@ export async function saveBrain(brain: ChetBrain): Promise<void> {
 
   if (!useBlob && onVercel) {
     throw new Error(
-      "Missing BLOB_READ_WRITE_TOKEN. In Vercel: Storage → create/connect a Blob store, then redeploy.",
+      "Blob storage is not linked. In Vercel: Storage → open your Blob store → Connect Project → select this app (Production), then redeploy. You should see BLOB_STORE_ID and/or BLOB_READ_WRITE_TOKEN under Settings → Environment Variables.",
     );
   }
 
