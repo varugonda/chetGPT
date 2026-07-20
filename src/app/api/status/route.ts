@@ -11,6 +11,8 @@ export async function GET() {
     return NextResponse.json({
       ready: false,
       adminRequired: Boolean(process.env.ADMIN_SECRET?.trim()),
+      storage: process.env.BLOB_READ_WRITE_TOKEN ? "blob" : "filesystem",
+      onVercel: Boolean(process.env.VERCEL),
     });
   }
 
@@ -22,6 +24,8 @@ export async function GET() {
     uploadedAt: brain.uploadedAt,
     senders: brain.senders,
     adminRequired: Boolean(process.env.ADMIN_SECRET?.trim()),
+    storage: process.env.BLOB_READ_WRITE_TOKEN ? "blob" : "filesystem",
+    onVercel: Boolean(process.env.VERCEL),
   });
 }
 

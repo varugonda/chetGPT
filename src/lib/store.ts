@@ -48,10 +48,17 @@ async function streamToString(stream: ReadableStream<Uint8Array>): Promise<strin
 export async function saveBrain(brain: ChetBrain): Promise<void> {
   const payload = JSON.stringify(brain);
   const useBlob = useBlobStore();
+  const onVercel = Boolean(process.env.VERCEL);
 
   // #region agent log
-  fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H1',location:'store.ts:saveBrain',message:'saveBrain start',data:{useBlob,payloadLen:payload.length,onVercel:Boolean(process.env.VERCEL)},timestamp:Date.now()})}).catch(()=>{});
+  fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H1',location:'store.ts:saveBrain',message:'saveBrain start',data:{useBlob,payloadLen:payload.length,onVercel},timestamp:Date.now()})}).catch(()=>{});
   // #endregion
+
+  if (!useBlob && onVercel) {
+    throw new Error(
+      "Missing BLOB_READ_WRITE_TOKEN. In Vercel: Storage → create/connect a Blob store, then redeploy.",
+    );
+  }
 
   if (useBlob) {
     try {
