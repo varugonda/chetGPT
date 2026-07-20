@@ -4,6 +4,10 @@ import type { WhatsAppMessage } from "./whatsapp";
 
 export type ChetBrain = {
   friendName: string;
+  /** All aliases used when filtering (supports multi-chat name variants). */
+  friendNames?: string[];
+  /** Source export filenames. */
+  sources?: string[];
   uploadedAt: string;
   totalMessages: number;
   chetMessages: WhatsAppMessage[];

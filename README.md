@@ -30,7 +30,7 @@ Open [http://localhost:3000](http://localhost:3000).
 1. Open the chat with Chet (or a group that includes him).
 2. **Export chat → Without media**.
 3. Save the `.txt` file.
-4. Upload it in chetGPT and pick Chet's name exactly as it appears in the export.
+4. Upload one or more `.txt` files in chetGPT and pick Chet's name exactly as it appears in the export(s). Multiple chats are merged into one brain. If his display name differs across chats, comma-separate aliases (e.g. `Chet, Chet W.`).
 
 The parsed messages stay in `data/chet-brain.json` on your machine (gitignored). Don't commit real chats.
 

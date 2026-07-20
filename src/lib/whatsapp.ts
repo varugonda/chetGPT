@@ -93,6 +93,24 @@ export function filterBySender(
   messages: WhatsAppMessage[],
   senderName: string,
 ): WhatsAppMessage[] {
-  const needle = senderName.trim().toLowerCase();
-  return messages.filter((m) => m.sender.toLowerCase() === needle);
+  return filterBySenders(messages, [senderName]);
+}
+
+/** Match one or more display names (e.g. "Chet" in one chat, "Chet W." in another). */
+export function filterBySenders(
+  messages: WhatsAppMessage[],
+  senderNames: string[],
+): WhatsAppMessage[] {
+  const needles = new Set(
+    senderNames.map((n) => n.trim().toLowerCase()).filter(Boolean),
+  );
+  if (needles.size === 0) return [];
+  return messages.filter((m) => needles.has(m.sender.toLowerCase()));
+}
+
+export function parseFriendNames(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
 }

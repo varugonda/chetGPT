@@ -1,53 +1,70 @@
 import { NextResponse } from "next/server";
 import {
-  filterBySender,
+  filterBySenders,
   listSenders,
+  parseFriendNames,
   parseWhatsAppExport,
 } from "@/lib/whatsapp";
 import { saveBrain } from "@/lib/store";
 
 export const runtime = "nodejs";
 
+function collectFiles(form: FormData): File[] {
+  const fromFiles = form.getAll("files").filter((f): f is File => f instanceof File);
+  if (fromFiles.length > 0) return fromFiles;
+
+  const single = form.get("file");
+  return single instanceof File ? [single] : [];
+}
+
 export async function POST(request: Request) {
   try {
     const form = await request.formData();
-    const file = form.get("file");
-    const friendName = String(form.get("friendName") ?? "").trim();
+    const friendNames = parseFriendNames(String(form.get("friendName") ?? ""));
+    const files = collectFiles(form);
 
-    if (!friendName) {
-      return NextResponse.json(
-        { error: "Tell us Chet's name exactly as it appears in the export." },
-        { status: 400 },
-      );
-    }
-
-    if (!(file instanceof File)) {
-      return NextResponse.json(
-        { error: "Upload a WhatsApp .txt export." },
-        { status: 400 },
-      );
-    }
-
-    const raw = await file.text();
-    const allMessages = parseWhatsAppExport(raw);
-
-    if (allMessages.length === 0) {
+    if (friendNames.length === 0) {
       return NextResponse.json(
         {
           error:
-            "Couldn't parse any messages. Export the chat as a .txt file (Without Media is fine).",
+            "Tell us Chet's name(s) exactly as they appear in the export(s). Comma-separate if they differ across chats.",
         },
         { status: 400 },
       );
     }
 
+    if (files.length === 0) {
+      return NextResponse.json(
+        { error: "Upload one or more WhatsApp .txt exports." },
+        { status: 400 },
+      );
+    }
+
+    const allMessages = [];
+    const sources: string[] = [];
+
+    for (const file of files) {
+      const raw = await file.text();
+      const parsed = parseWhatsAppExport(raw);
+      if (parsed.length === 0) {
+        return NextResponse.json(
+          {
+            error: `Couldn't parse messages in "${file.name}". Export as .txt (Without Media is fine).`,
+          },
+          { status: 400 },
+        );
+      }
+      allMessages.push(...parsed);
+      sources.push(file.name);
+    }
+
     const senders = listSenders(allMessages);
-    const chetMessages = filterBySender(allMessages, friendName);
+    const chetMessages = filterBySenders(allMessages, friendNames);
 
     if (chetMessages.length === 0) {
       return NextResponse.json(
         {
-          error: `No messages from "${friendName}". Pick a sender from the list.`,
+          error: `No messages from "${friendNames.join(", ")}". Pick a sender from the list (comma-separate aliases if needed).`,
           senders,
         },
         { status: 400 },
@@ -55,7 +72,9 @@ export async function POST(request: Request) {
     }
 
     const brain = {
-      friendName,
+      friendName: friendNames[0],
+      friendNames,
+      sources,
       uploadedAt: new Date().toISOString(),
       totalMessages: allMessages.length,
       chetMessages,
@@ -66,7 +85,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      friendName,
+      friendName: friendNames[0],
+      friendNames,
+      sources,
+      fileCount: files.length,
       chetCount: chetMessages.length,
       totalMessages: allMessages.length,
       senders,
@@ -74,7 +96,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error(err);
     return NextResponse.json(
-      { error: "Upload failed. Try again with a .txt WhatsApp export." },
+      { error: "Upload failed. Try again with WhatsApp .txt export(s)." },
       { status: 500 },
     );
   }

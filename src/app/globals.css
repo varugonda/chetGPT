@@ -281,6 +281,37 @@ select {
   color: var(--text);
 }
 
+.sender-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: 0.55rem 0.65rem;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.sender-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+
+.sender-pick em {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 0.85rem;
+}
+
+.sender-pick input {
+  accent-color: var(--accent);
+}
+
 .primary-btn {
   background: var(--accent);
   color: var(--accent-ink);
