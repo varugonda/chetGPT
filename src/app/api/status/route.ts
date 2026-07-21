@@ -11,15 +11,6 @@ export async function GET() {
     return NextResponse.json({
       ready: false,
       adminRequired: Boolean(process.env.ADMIN_SECRET?.trim()),
-      storage: process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID
-        ? "blob"
-        : "filesystem",
-      onVercel: Boolean(process.env.VERCEL),
-      blobAuth: process.env.BLOB_READ_WRITE_TOKEN
-        ? "token"
-        : process.env.BLOB_STORE_ID
-          ? "oidc"
-          : "none",
     });
   }
 
@@ -31,15 +22,6 @@ export async function GET() {
     uploadedAt: brain.uploadedAt,
     senders: brain.senders,
     adminRequired: Boolean(process.env.ADMIN_SECRET?.trim()),
-    storage: process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID
-      ? "blob"
-      : "filesystem",
-    onVercel: Boolean(process.env.VERCEL),
-    blobAuth: process.env.BLOB_READ_WRITE_TOKEN
-      ? "token"
-      : process.env.BLOB_STORE_ID
-        ? "oidc"
-        : "none",
   });
 }
 

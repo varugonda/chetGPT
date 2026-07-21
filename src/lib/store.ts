@@ -51,48 +51,26 @@ async function streamToString(stream: ReadableStream<Uint8Array>): Promise<strin
 
 export async function saveBrain(brain: ChetBrain): Promise<void> {
   const payload = JSON.stringify(brain);
-  const useBlob = useBlobStore();
-  const onVercel = Boolean(process.env.VERCEL);
 
-  // #region agent log
-  fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H1',location:'store.ts:saveBrain',message:'saveBrain start',data:{useBlob,payloadLen:payload.length,onVercel},timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
-
-  if (!useBlob && onVercel) {
+  if (!useBlobStore() && process.env.VERCEL) {
     throw new Error(
       "Blob storage is not linked. In Vercel: Storage → open your Blob store → Connect Project → select this app (Production), then redeploy. You should see BLOB_STORE_ID and/or BLOB_READ_WRITE_TOKEN under Settings → Environment Variables.",
     );
   }
 
-  if (useBlob) {
-    try {
-      await put(BLOB_PATHNAME, payload, {
-        access: "private",
-        contentType: "application/json",
-        allowOverwrite: true,
-        addRandomSuffix: false,
-        multipart: payload.length > 4_000_000,
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      // #region agent log
-      fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H2',location:'store.ts:blob-put',message:'blob put failed',data:{errorMessage:message.slice(0,400),payloadLen:payload.length},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
-      throw err;
-    }
+  if (useBlobStore()) {
+    await put(BLOB_PATHNAME, payload, {
+      access: "private",
+      contentType: "application/json",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      multipart: payload.length > 4_000_000,
+    });
     return;
   }
 
-  try {
-    await ensureDataDir();
-    await fs.writeFile(BRAIN_PATH, JSON.stringify(brain, null, 2), "utf8");
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    // #region agent log
-    fetch('http://127.0.0.1:7777/ingest/78e91132-4c7a-4564-89c9-581a6b5e5749',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'a33534'},body:JSON.stringify({sessionId:'a33534',runId:'upload',hypothesisId:'H1',location:'store.ts:fs-write',message:'fs write failed',data:{errorMessage:message.slice(0,400)},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
-    throw err;
-  }
+  await ensureDataDir();
+  await fs.writeFile(BRAIN_PATH, JSON.stringify(brain, null, 2), "utf8");
 }
 
 export async function loadBrain(): Promise<ChetBrain | null> {

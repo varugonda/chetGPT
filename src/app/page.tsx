@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Chat } from "@/components/Chat";
 import {
   UploadPanel,
@@ -8,9 +8,35 @@ import {
   useBrainStatus,
 } from "@/components/UploadPanel";
 
+const REVEAL_TAPS = 5;
+const TAP_WINDOW_MS = 2500;
+
 export default function Home() {
   const { status, setStatus, loading } = useBrainStatus();
   const [resetting, setResetting] = useState(false);
+  const [showReupload, setShowReupload] = useState(false);
+  const tapCount = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tapTimer.current) clearTimeout(tapTimer.current);
+    };
+  }, []);
+
+  function onLogoTap() {
+    if (showReupload) return;
+    tapCount.current += 1;
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    if (tapCount.current >= REVEAL_TAPS) {
+      tapCount.current = 0;
+      setShowReupload(true);
+      return;
+    }
+    tapTimer.current = setTimeout(() => {
+      tapCount.current = 0;
+    }, TAP_WINDOW_MS);
+  }
 
   async function resetBrain() {
     setResetting(true);
@@ -24,6 +50,7 @@ export default function Home() {
         window.alert(data.error ?? "Could not clear brain.");
         return;
       }
+      setShowReupload(false);
       setStatus({ ready: false, adminRequired: status?.adminRequired });
     } finally {
       setResetting(false);
@@ -33,13 +60,18 @@ export default function Home() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="sidebar-brand">
+        <button
+          type="button"
+          className="sidebar-brand"
+          onClick={onLogoTap}
+          aria-label="chetGPT"
+        >
           <span className="logo-mark">c</span>
-          <div>
-            <p className="logo-name">chetGPT</p>
-            <p className="logo-tag">definitely not ChatGPT</p>
-          </div>
-        </div>
+          <span>
+            <span className="logo-name">chetGPT</span>
+            <span className="logo-tag">definitely not ChatGPT</span>
+          </span>
+        </button>
 
         <nav className="sidebar-nav">
           <button type="button" className="nav-item is-active">
@@ -58,14 +90,16 @@ export default function Home() {
                 <strong>{status.chetCount}</strong> {status.friendName} lines
                 loaded
               </p>
-              <button
-                type="button"
-                className="ghost-btn"
-                onClick={resetBrain}
-                disabled={resetting}
-              >
-                {resetting ? "Wiping…" : "Re-upload chat"}
-              </button>
+              {showReupload && (
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  onClick={resetBrain}
+                  disabled={resetting}
+                >
+                  {resetting ? "Wiping…" : "Re-upload chat"}
+                </button>
+              )}
             </>
           )}
         </div>
