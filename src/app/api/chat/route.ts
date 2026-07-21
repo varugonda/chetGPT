@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { loadBrain } from "@/lib/store";
 import { retrieveSimilarMessages } from "@/lib/retrieve";
 import { buildSystemPrompt } from "@/lib/prompt";
+import { buildVoiceProfile } from "@/lib/style";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -51,27 +52,35 @@ export async function POST(request: Request) {
     });
   }
 
+  const profile = buildVoiceProfile(brain.chetMessages);
   const examples = retrieveSimilarMessages(
     lastUser.content,
     brain.chetMessages,
-    14,
+    18,
   );
-  const system = buildSystemPrompt(brain.friendName, examples);
+  const system = buildSystemPrompt(brain.friendName, examples, profile);
 
   const openai = new OpenAI({ apiKey });
-  const history = messages.slice(-16).map((m) => ({
+  // Keep history short so few-shot voice examples dominate over prior assistant drift
+  const history = messages.slice(-10).map((m) => ({
     role: m.role,
     content: m.content,
   }));
 
   const model = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
+  // Cap length so replies can't balloon into ChatGPT essays
+  const maxOutputTokens = Math.max(
+    40,
+    Math.min(160, Math.round(profile.medianWords * 12 + 40)),
+  );
 
-  // Restricted project keys often allow Responses but not Chat Completions.
   let stream;
   try {
     stream = await openai.responses.create({
       model,
-      temperature: 0.95,
+      temperature: 1.05,
+      top_p: 0.9,
+      max_output_tokens: maxOutputTokens,
       instructions: system,
       input: history,
       stream: true,
